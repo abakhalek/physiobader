@@ -322,9 +322,10 @@ export const AppointmentCalendar: React.FC = () => {
 
     return (
       <div className="grid grid-cols-7 gap-0 border border-gray-200 rounded-lg overflow-hidden">
-        {DAYS.map(day => (
+        {DAYS.map((day, index) => (
           <div key={day} className="bg-gray-50 p-3 text-center font-medium text-gray-700 border-b border-gray-200">
-            {day}
+            <span className="hidden sm:inline">{day}</span>
+            <span className="inline sm:hidden">{day.substring(0, 1)}</span>
           </div>
         ))}
         {days}
@@ -337,57 +338,60 @@ export const AppointmentCalendar: React.FC = () => {
     const hours = Array.from({ length: 14 }, (_, i) => i + 7); // 7h à 20h
     
     return (
-      <div className="grid grid-cols-8 gap-0 border border-gray-200 rounded-lg overflow-hidden">
-        <div className="bg-gray-50 border-b border-gray-200"></div>
-        {Array.from({ length: 7 }, (_, i) => {
-          const date = new Date(startDate);
-          date.setDate(startDate.getDate() + i);
-          const isToday = date.toDateString() === new Date().toDateString();
-          
-          return (
-            <div key={i} className={`bg-gray-50 p-3 text-center border-b border-gray-200 ${isToday ? 'bg-blue-50' : ''}`}>
-              <div className="font-medium">{DAYS[i]}</div>
-              <div className={`text-lg ${isToday ? 'text-blue-600 font-bold' : ''}`}>
-                {date.getDate()}
-              </div>
-            </div>
-          );
-        })}
-        
-        {hours.map(hour => (
-          <React.Fragment key={hour}>
-            <div className="p-2 text-sm text-gray-500 border-b border-gray-100 text-right">
-              {hour}:00
-            </div>
-            {Array.from({ length: 7 }, (_, i) => {
-              const date = new Date(startDate);
-              date.setDate(startDate.getDate() + i);
-              const hourEvents = events.filter(event => {
-                const eventDate = new Date(event.start);
-                return eventDate.toDateString() === date.toDateString() &&
-                       eventDate.getHours() === hour;
-              });
-              
-              return (
-                <div key={i} className="min-h-[60px] border-b border-gray-100 p-1 relative">
-                  {hourEvents.map((event, idx) => (
-                    <div
-                      key={idx}
-                      className={`text-xs p-1 rounded text-white mb-1 cursor-pointer ${getStatusColor(event.status)}`}
-                      title={`${event.title} - ${event.service.name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleEventClick(event);
-                      }}
-                    >
-                      {event.title}
-                    </div>
-                  ))}
+      <div className="overflow-x-auto">
+        <div className="grid grid-cols-8 gap-0 border border-gray-200 rounded-lg overflow-hidden min-w-[700px]">
+          <div className="bg-gray-50 border-b border-gray-200"></div>
+          {Array.from({ length: 7 }, (_, i) => {
+            const date = new Date(startDate);
+            date.setDate(startDate.getDate() + i);
+            const isToday = date.toDateString() === new Date().toDateString();
+            
+            return (
+              <div key={i} className={`bg-gray-50 p-3 text-center border-b border-gray-200 ${isToday ? 'bg-blue-50' : ''}`}>
+                <div className="font-medium hidden sm:block">{DAYS[i]}</div>
+                <div className="font-medium sm:hidden">{DAYS[i].substring(0, 1)}</div>
+                <div className={`text-lg ${isToday ? 'text-blue-600 font-bold' : ''}`}>
+                  {date.getDate()}
                 </div>
-              );
-            })}
-          </React.Fragment>
-        ))}
+              </div>
+            );
+          })}
+          
+          {hours.map(hour => (
+            <React.Fragment key={hour}>
+              <div className="p-2 text-sm text-gray-500 border-b border-gray-100 text-right">
+                {hour}:00
+              </div>
+              {Array.from({ length: 7 }, (_, i) => {
+                const date = new Date(startDate);
+                date.setDate(startDate.getDate() + i);
+                const hourEvents = events.filter(event => {
+                  const eventDate = new Date(event.start);
+                  return eventDate.toDateString() === date.toDateString() &&
+                         eventDate.getHours() === hour;
+                });
+                
+                return (
+                  <div key={i} className="min-h-[60px] border-b border-gray-100 p-1 relative">
+                    {hourEvents.map((event, idx) => (
+                      <div
+                        key={idx}
+                        className={`text-xs p-1 rounded text-white mb-1 cursor-pointer ${getStatusColor(event.status)}`}
+                        title={`${event.title} - ${event.service.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleEventClick(event);
+                        }}
+                      >
+                        {event.title}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </div>
       </div>
     );
   };
@@ -409,8 +413,8 @@ export const AppointmentCalendar: React.FC = () => {
           </h3>
         </div>
         
-        <div className="grid grid-cols-2 gap-0">
-          <div className="border-r border-gray-200">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
+          <div className="border-r border-gray-200 md:border-b-0">
             {hours.map(hour => (
               <div key={hour} className="flex border-b border-gray-100">
                 <div className="w-16 p-2 text-sm text-gray-500 text-right">
@@ -440,7 +444,7 @@ export const AppointmentCalendar: React.FC = () => {
             ))}
           </div>
           
-          <div className="p-4">
+          <div className="p-4 border-t md:border-t-0">
             <h4 className="font-medium mb-3">Résumé du jour</h4>
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm">
@@ -490,8 +494,8 @@ export const AppointmentCalendar: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-4 sm:space-y-0">
+        <div className="flex flex-col sm:flex-row items-center space-y-2 sm:space-y-0 sm:space-x-4">
           <h1 className="text-2xl font-bold text-secondary-900">Planning</h1>
           <div className="flex items-center space-x-2">
             <button
@@ -500,7 +504,7 @@ export const AppointmentCalendar: React.FC = () => {
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
-            <h2 className="text-lg font-medium text-secondary-700 min-w-[200px] text-center">
+            <h2 className="text-lg font-medium text-secondary-700 min-w-[150px] text-center sm:min-w-[200px]">
               {view === 'month' && `${MONTHS[currentDate.getMonth()]} ${currentDate.getFullYear()}`}
               {view === 'week' && `Semaine du ${getViewStartDate().getDate()} ${MONTHS[getViewStartDate().getMonth()]}`}
               {view === 'day' && currentDate.toLocaleDateString('fr-FR', { 
@@ -518,7 +522,7 @@ export const AppointmentCalendar: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center justify-center sm:justify-end space-x-3">
           <div className="flex bg-gray-100 rounded-lg p-1">
             {(['month', 'week', 'day'] as const).map((viewType) => (
               <button

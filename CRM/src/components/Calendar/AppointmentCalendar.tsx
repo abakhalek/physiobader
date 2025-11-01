@@ -21,14 +21,17 @@ interface CalendarEvent {
   start: Date;
   end: Date;
   patient: {
+    _id: string;
     firstName: string;
     lastName: string;
   };
   kine: {
+    _id: string;
     firstName: string;
     lastName: string;
   };
   service: {
+    _id: string;
     name: string;
     duration: number;
   };
@@ -59,6 +62,8 @@ export const AppointmentCalendar: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [newAppointment, setNewAppointment] = useState<NewAppointmentData>({
     patient: '',
     kine: '',
@@ -95,6 +100,12 @@ export const AppointmentCalendar: React.FC = () => {
     }
   };
 
+  const handleEventClick = (event: CalendarEvent) => {
+    setSelectedEvent(event);
+    setShowEditModal(true);
+    fetchModalData(); // Ensure dropdown data is loaded
+  };
+
   const handleCreateAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -114,6 +125,41 @@ export const AppointmentCalendar: React.FC = () => {
     }
   };
 
+  const handleUpdateAppointment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEvent) return;
+
+    const form = e.target as HTMLFormElement;
+    const formData = new FormData(form);
+    const updatedData = Object.fromEntries(formData.entries());
+
+    try {
+      await apiClient.put(`/appointments/${selectedEvent._id}`, updatedData);
+      toast.success('Rendez-vous mis à jour avec succès');
+      setShowEditModal(false);
+      setSelectedEvent(null);
+      triggerRefetch();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Erreur lors de la mise à jour');
+    }
+  };
+
+  const handleDeleteAppointment = async () => {
+    if (!selectedEvent) return;
+
+    if (window.confirm('Êtes-vous sûr de vouloir supprimer ce rendez-vous ?')) {
+      try {
+        await apiClient.delete(`/appointments/${selectedEvent._id}`);
+        toast.success('Rendez-vous supprimé avec succès');
+        setShowEditModal(false);
+        setSelectedEvent(null);
+        triggerRefetch();
+      } catch (error: any) {
+        toast.error(error.response?.data?.message || 'Erreur lors de la suppression');
+      }
+    }
+  };
+
   const fetchAppointments = async () => {
     try {
       setLoading(true);
@@ -128,17 +174,26 @@ export const AppointmentCalendar: React.FC = () => {
         }
       });
 
-      const calendarEvents = (response.data.appointments || []).map((apt: any) => ({
-        _id: apt._id,
-        title: `${apt.patient.firstName} ${apt.patient.lastName}`,
-        start: new Date(`${apt.date.split('T')[0]}T${apt.time}`),
-        end: new Date(`${apt.date.split('T')[0]}T${apt.time}`),
-        patient: apt.patient,
-        kine: apt.kine,
-        service: apt.service,
-        status: apt.status,
-        room: apt.room
-      }));
+      const validAppointments = (response.data.appointments || []).filter((apt: any) => 
+        apt.patient && apt.kine && apt.service && apt.date && apt.time
+      );
+
+      const calendarEvents = validAppointments.map((apt: any) => {
+        const startTime = new Date(`${apt.date.split('T')[0]}T${apt.time}`);
+        const endTime = new Date(startTime.getTime() + apt.service.duration * 60000);
+
+        return {
+          _id: apt._id,
+          title: `${apt.patient.firstName} ${apt.patient.lastName}`,
+          start: startTime,
+          end: endTime,
+          patient: apt.patient,
+          kine: apt.kine,
+          service: apt.service,
+          status: apt.status,
+          room: apt.room
+        }
+      });
 
       setEvents(calendarEvents);
     } catch (error) {
@@ -247,6 +302,10 @@ export const AppointmentCalendar: React.FC = () => {
                 key={idx}
                 className={`text-xs p-1 rounded text-white truncate ${getStatusColor(event.status)}`}
                 title={`${event.title} - ${event.service.name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleEventClick(event);
+                }}
               >
                 {event.start.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} {event.title}
               </div>
@@ -314,8 +373,12 @@ export const AppointmentCalendar: React.FC = () => {
                   {hourEvents.map((event, idx) => (
                     <div
                       key={idx}
-                      className={`text-xs p-1 rounded text-white mb-1 ${getStatusColor(event.status)}`}
+                      className={`text-xs p-1 rounded text-white mb-1 cursor-pointer ${getStatusColor(event.status)}`}
                       title={`${event.title} - ${event.service.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleEventClick(event);
+                      }}
                     >
                       {event.title}
                     </div>
@@ -359,7 +422,11 @@ export const AppointmentCalendar: React.FC = () => {
                     .map((event, idx) => (
                       <div
                         key={idx}
-                        className={`text-sm p-2 rounded text-white mb-1 ${getStatusColor(event.status)}`}
+                        className={`text-sm p-2 rounded text-white mb-1 cursor-pointer ${getStatusColor(event.status)}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleEventClick(event);
+                        }}
                       >
                         <div className="font-medium">{event.title}</div>
                         <div className="text-xs opacity-90">{event.service.name}</div>
@@ -606,6 +673,121 @@ export const AppointmentCalendar: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Appointment Modal */}
+      {showEditModal && selectedEvent && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-lg">
+            <h2 className="text-lg font-semibold mb-4">Modifier le Rendez-vous</h2>
+            {patients.length > 0 && kines.length > 0 && services.length > 0 ? (
+              <form onSubmit={handleUpdateAppointment} className="space-y-4">
+                {/* Form fields similar to create modal, but pre-filled */}
+                <select
+                  defaultValue={selectedEvent.patient._id}
+                  name="patient"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                  required
+                >
+                  <option value="">Sélectionner un patient</option>
+                  {patients.map(p => (
+                    <option key={p._id} value={p._id}>
+                      {p.firstName} {p.lastName}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  defaultValue={selectedEvent.kine._id}
+                  name="kine"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                  required
+                >
+                  <option value="">Sélectionner un kiné</option>
+                  {kines.map(k => (
+                    <option key={k._id} value={k._id}>
+                      {k.firstName} {k.lastName}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  defaultValue={selectedEvent.service._id}
+                  name="service"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                  required
+                >
+                  <option value="">Sélectionner un service</option>
+                  {services.map(s => (
+                    <option key={s._id} value={s._id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+
+                <input
+                  type="date"
+                  name="date"
+                  defaultValue={selectedEvent.start.toISOString().split('T')[0]}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                  required
+                />
+
+                <input
+                  type="time"
+                  name="time"
+                  defaultValue={selectedEvent.start.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                  required
+                />
+
+                <select
+                  defaultValue={selectedEvent.status}
+                  name="status"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                  required
+                >
+                  <option value="scheduled">Programmé</option>
+                  <option value="completed">Terminé</option>
+                  <option value="cancelled">Annulé</option>
+                  <option value="no_show">Absent</option>
+                </select>
+
+                <div className="flex space-x-3 pt-4">
+                  <button
+                    type="submit"
+                    className="flex-1 bg-primary-500 text-white py-2 rounded-lg hover:bg-primary-600 transition-colors"
+                  >
+                    Enregistrer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowEditModal(false);
+                      setSelectedEvent(null);
+                    }}
+                    className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400 transition-colors"
+                  >
+                    Annuler
+                  </button>
+                </div>
+                <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={handleDeleteAppointment}
+                      className="w-full bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 transition-colors"
+                    >
+                      Supprimer le rendez-vous
+                    </button>
+                </div>
+              </form>
+            ) : (
+              <div className="flex items-center justify-center h-64">
+                <div className="animate-pulse text-lg text-secondary-600">Chargement...</div>
+              </div>
+            )}
           </div>
         </div>
       )}
